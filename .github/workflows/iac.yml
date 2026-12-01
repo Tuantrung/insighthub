@@ -2,7 +2,7 @@ name: IaC Pipeline
 
 on:
   push:
-    branches: [main]
+    branches: [main, day3]
     paths:
       - "infra/**"
       - ".github/workflows/iac.yml"
