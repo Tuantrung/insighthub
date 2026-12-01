@@ -256,28 +256,31 @@ GitHub Actions job
 
 #### Bước 1 — Tạo OIDC Provider trong AWS (một lần duy nhất per account)
 
-Kiểm tra trước xem đã có chưa:
+Lệnh dưới đây idempotent — đã có thì dùng lại, chưa có thì tạo mới:
 
 ```bash
-aws iam list-open-id-connect-providers \
-  --query 'OpenIDConnectProviderList[].Arn' --output text
+export AWS_ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
+OIDC_ARN="arn:aws:iam::${AWS_ACCOUNT}:oidc-provider/token.actions.githubusercontent.com"
+
+if aws iam get-open-id-connect-provider \
+     --open-id-connect-provider-arn "${OIDC_ARN}" >/dev/null 2>&1; then
+  echo "OIDC Provider đã tồn tại — bỏ qua"
+else
+  OIDC_ARN=$(aws iam create-open-id-connect-provider \
+    --url https://token.actions.githubusercontent.com \
+    --client-id-list sts.amazonaws.com \
+    --tags Key=Project,Value=insighthub \
+    --query OpenIDConnectProviderArn --output text)
+fi
+
+echo "OIDC Provider ARN: ${OIDC_ARN}"
 ```
 
-Nếu chưa có `token.actions.githubusercontent.com`, tạo mới:
-
-```bash
-aws iam create-open-id-connect-provider \
-  --url https://token.actions.githubusercontent.com \
-  --client-id-list sts.amazonaws.com \
-  --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 1c58a3a8518e8759bf075b76b750d4f2df264fcd
-
-echo "OIDC Provider ARN:"
-aws iam list-open-id-connect-providers \
-  --query 'OpenIDConnectProviderList[?contains(Arn,`githubusercontent`)].Arn' \
-  --output text
-```
-
-> **Lưu ý:** Thumbprint là SHA-1 của root CA của GitHub — không thay đổi thường xuyên. Kiểm tra giá trị hiện tại tại [GitHub OIDC docs](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect).
+> **Về `--thumbprint-list`:** không cần truyền. Với GitHub, AWS xác thực TLS bằng
+> thư viện root CA tin cậy của AWS và bỏ qua thumbprint; nếu bỏ trống, IAM tự lấy
+> thumbprint của CA trung gian. Hardcode thumbprint là nguyên nhân lỗi
+> `certificate doesn't match configured thumbprint` khi GitHub xoay chứng chỉ.
+> Bảo mật thực sự nằm ở điều kiện `aud` + `sub` trong trust policy (Bước 2).
 
 #### Bước 2 — Tạo Trust Policy
 

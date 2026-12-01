@@ -207,9 +207,7 @@ setup() {
     OIDC_ARN=$(aws iam create-open-id-connect-provider \
       --url "https://${OIDC_URL}" \
       --client-id-list sts.amazonaws.com \
-      --thumbprint-list \
-        6938fd4d98bab03faadb97b34396831e3780aea1 \
-        1c58a3a8518e8759bf075b76b750d4f2df264fcd \
+      --tags Key=Project,Value=insighthub \
       --query 'OpenIDConnectProviderArn' --output text)
     ok "OIDC Provider — created: ${OIDC_ARN}"
   fi
